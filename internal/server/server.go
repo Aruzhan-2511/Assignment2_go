@@ -32,32 +32,53 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("DELETE /data/{key}", s.deleteData)
 	mux.HandleFunc("GET /stats", s.getStats)
 
+	mux.HandleFunc("/data", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Allow", "GET, HEAD, POST")
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	})
+
+	mux.HandleFunc("/data/{key}", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Allow", "GET, HEAD, DELETE")
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	})
+
+	mux.HandleFunc("/stats", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Allow", "GET, HEAD")
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	})
+
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, http.StatusNotFound, "route not found")
+	})
+
 	return s.countRequests(mux)
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+
+	json.NewEncoder(w).Encode(map[string]string{
+		"error": message,
+	})
 }
 
 func (s *Server) getAllData(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(s.data.Snapshot())
 }
+
 func (s *Server) createData(w http.ResponseWriter, r *http.Request) {
 	var pair model.DataRequest
 
 	err := json.NewDecoder(r.Body).Decode(&pair)
 	if err != nil {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]string{
-			"error": "invalid JSON",
-		})
+		writeError(w, http.StatusBadRequest, "invalid JSON")
 		return
 	}
 
 	if pair.Key == "" || pair.Value == "" {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]string{
-			"error": "key and value are required",
-		})
+		writeError(w, http.StatusBadRequest, "key and value are required")
 		return
 	}
 
@@ -73,17 +94,14 @@ func (s *Server) getData(w http.ResponseWriter, r *http.Request) {
 
 	value, ok := s.data.Get(key)
 
-	w.Header().Set("Content-Type", "application/json")
-
 	if !ok {
-		w.WriteHeader(http.StatusNotFound)
-		json.NewEncoder(w).Encode(map[string]string{
-			"error": "key " + key + " not found",
-		})
+		writeError(w, http.StatusNotFound, "key "+key+" not found")
 		return
 	}
 
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
+
 	json.NewEncoder(w).Encode(map[string]string{
 		"key":   key,
 		"value": value,
@@ -93,17 +111,14 @@ func (s *Server) getData(w http.ResponseWriter, r *http.Request) {
 func (s *Server) deleteData(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("key")
 
-	w.Header().Set("Content-Type", "application/json")
-
 	if !s.data.Delete(key) {
-		w.WriteHeader(http.StatusNotFound)
-		json.NewEncoder(w).Encode(map[string]string{
-			"error": "key " + key + " not found",
-		})
+		writeError(w, http.StatusNotFound, "key "+key+" not found")
 		return
 	}
 
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
+
 	json.NewEncoder(w).Encode(map[string]string{
 		"message": "key deleted",
 	})
