@@ -126,3 +126,7 @@ func (s *Server) countRequests(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+func (s *Server) GetStats() (int64, int) {
+	return s.requests.Load(), len(s.data.Snapshot())
+}
