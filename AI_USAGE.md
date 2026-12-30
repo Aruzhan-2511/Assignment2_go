@@ -1,0 +1,1 @@
+I used AI tool ChatGPT to understand the lecture materials deeper. To understand the structure of the assignment and also in the GoLand there is internal AI which gives hints when I write the code itself. 
