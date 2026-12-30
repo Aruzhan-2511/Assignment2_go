@@ -127,7 +127,7 @@ func (s *Server) deleteData(w http.ResponseWriter, r *http.Request) {
 func (s *Server) getStats(w http.ResponseWriter, r *http.Request) {
 	stats := map[string]int64{
 		"requests":       s.requests.Load(),
-		"keys":           int64(len(s.data.Snapshot())),
+		"keys":           int64(s.data.Len()),
 		"uptime_seconds": int64(time.Since(s.start).Seconds()),
 	}
 
@@ -143,5 +143,5 @@ func (s *Server) countRequests(next http.Handler) http.Handler {
 }
 
 func (s *Server) GetStats() (int64, int) {
-	return s.requests.Load(), len(s.data.Snapshot())
+	return s.requests.Load(), s.data.Len()
 }
